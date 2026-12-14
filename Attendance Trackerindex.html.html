@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>II BI Attendance Tracker</title>
+<meta name="claude:search" content="Attendance tracker for II BI Bioinformatics, semester II 2026-27. Mark present or absent for every period, see percentage against the 75 percent target, and edit the weekly timetable. Dark mode included.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={darkMode:'class'}</script>
+<style>
+:root{--ink:#14123A;--teal:#7C5CFF}
+html{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);min-height:100vh;padding-bottom:110px;background:radial-gradient(60% 50% at 0% 0%,#FFD6E8 0%,transparent 60%),radial-gradient(55% 50% at 100% 15%,#CFE9FF 0%,transparent 60%),radial-gradient(60% 55% at 60% 100%,#E4D7FF 0%,transparent 65%),#F3F1FF}
+body.dark{color:#F4F5FF;background:radial-gradient(60% 50% at 0% 0%,rgba(255,94,162,.45),transparent 60%),radial-gradient(50% 45% at 100% 20%,rgba(56,189,248,.35),transparent 60%),radial-gradient(60% 55% at 50% 100%,rgba(139,92,246,.45),transparent 65%),#0B0920}
+body::before,body::after{content:"";position:fixed;width:60vmax;height:60vmax;border-radius:50%;filter:blur(80px);opacity:.5;z-index:-1;pointer-events:none;animation:drift 16s ease-in-out infinite alternate}
+body::before{background:#FF7AB6;top:-25vmax;left:-20vmax}
+body::after{background:#7DD3FC;bottom:-30vmax;right:-20vmax;animation-delay:-7s}
+body.dark::before,body.dark::after{opacity:.35}
+@keyframes drift{to{transform:translate(8vmax,6vmax) scale(1.12)}}
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(255,255,255,.28));backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.7);border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 12px 40px rgba(90,60,200,.16)}
+body.dark .glass{background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 44px rgba(0,0,0,.4)}
+.track{position:relative;height:10px;border-radius:99px;background:rgba(40,30,90,.12);overflow:hidden}
+.fill{height:100%;border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.mark{position:absolute;top:-3px;bottom:-3px;left:75%;width:2px;background:var(--ink);opacity:.55}
+body.dark .mark{background:#fff}
+.ring{transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1),stroke .3s;filter:drop-shadow(0 0 10px rgba(124,92,255,.55))}
+.pulse{animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(124,92,255,.6)}70%{box-shadow:0 0 0 10px rgba(124,92,255,0)}100%{box-shadow:0 0 0 0 rgba(124,92,255,0)}}
+.c{position:fixed;top:-12px;width:8px;height:12px;border-radius:2px;pointer-events:none;z-index:60;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.btn{border-radius:14px;padding:9px 16px;font-weight:700;font-size:14px;transition:transform .12s,box-shadow .2s,opacity .2s}
+.btn:active{transform:scale(.96)}
+.btn-p{color:#fff;background:linear-gradient(135deg,#8B6CFF,#4FC3F7);box-shadow:0 8px 24px rgba(124,92,255,.4)}
+.btn-ok{background:rgba(16,185,129,.18);color:#059669}
+.btn-no{background:rgba(244,63,94,.16);color:#E11D48}
+.btn-g{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.6);color:inherit}
+body.dark .btn-g{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.12)}
+input,select{border-radius:14px;padding:11px 13px;border:1px solid rgba(120,100,220,.2);background:rgba(255,255,255,.7);color:var(--ink);width:100%;outline:none}
+input:focus,select:focus{box-shadow:0 0 0 3px rgba(124,92,255,.25)}
+body.dark input,body.dark select{background:rgba(20,18,50,.6);color:#F4F5FF;border-color:rgba(255,255,255,.14)}
+.nav-btn.on{color:#6E56F5;font-weight:800}
+body.dark .nav-btn.on{color:#C4B5FD}
+#toast{transition:opacity .3s,transform .3s}
+@media (max-width:767px){#nav{left:12px;right:12px;bottom:12px;border-radius:24px}}
+@media (min-width:768px){body{padding-bottom:0}#nav{position:sticky;top:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="auth" class="min-h-screen grid place-items-center p-6 hidden">
+  <div class="glass w-full max-w-sm p-7">
+    <div class="text-sm font-bold" style="color:var(--teal)">II BI · Semester II 2026-27</div>
+    <h1 id="authTitle" class="text-3xl font-extrabold mt-1 mb-6">Welcome back</h1>
+    <form id="authForm" class="space-y-3" novalidate onsubmit="event.preventDefault();submitAuth()">
+      <input id="nm" placeholder="Full name" class="hidden">
+      <input id="em" type="email" placeholder="Email" autocomplete="username">
+      <select id="sqPick" class="hidden">
+        <option>Your first school?</option>
+        <option>Your childhood nickname?</option>
+        <option>Your mother's first name?</option>
+        <option>Your first pet's name?</option>
+      </select>
+      <input id="sq" disabled class="hidden">
+      <input id="sa" type="text" placeholder="Security answer" class="hidden" autocomplete="off">
+      <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+      <input id="pw2" type="password" placeholder="Confirm new password" class="hidden">
+      <p id="authMsg" class="text-sm text-red-600 min-h-5"></p>
+      <button id="authBtn" class="btn btn-p w-full py-3">Log in</button>
+    </form>
+    <button id="authSwitch" onclick="toggleSignup()" class="w-full text-sm mt-3 opacity-70">New here? Create an account</button>
+    <button id="forgotBtn" onclick="toggleReset()" class="w-full text-sm mt-2 opacity-70">Forgot password?</button>
+    <div class="my-4 text-center text-xs opacity-50">or</div>
+    <button onclick="auth('demo')" class="btn btn-g w-full py-3">Try the demo</button>
+  </div>
+</section>
+
+<div id="app" class="hidden max-w-5xl mx-auto">
+  <nav id="nav" class="fixed bottom-0 inset-x-0 z-40 md:static glass rounded-none md:rounded-2xl md:mx-6 md:mt-6 flex items-center justify-around md:justify-between px-3 py-2 md:px-5">
+    <div class="hidden md:block font-extrabold">II BI Attendance</div>
+    <div class="flex w-full md:w-auto justify-around md:gap-2">
+      <button class="nav-btn btn btn-g" data-tab="dash">Dashboard</button>
+      <button class="nav-btn btn btn-g" data-tab="today">Today</button>
+      <button class="nav-btn btn btn-g" data-tab="subs">Timetable</button>
+    </div>
+    <div class="hidden md:flex items-center gap-2">
+      <button id="themeBtn" class="btn btn-g" onclick="toggleTheme()">Dark</button>
+      <button class="btn btn-g" onclick="logout()">Log out</button>
+    </div>
+  </nav>
+
+  <main class="p-5 md:p-6 space-y-6">
+    <div class="flex md:hidden justify-end gap-2">
+      <button class="btn btn-g" onclick="toggleTheme()">Theme</button>
+      <button class="btn btn-g" onclick="logout()">Log out</button>
+    </div>
+
+    <section id="tab-dash" class="space-y-6">
+      <h2 id="greet" class="text-2xl font-extrabold"></h2>
+      <div class="glass p-6 md:p-8 grid md:grid-cols-[auto_1fr] gap-6 items-center">
+        <div class="relative w-44 h-44 mx-auto">
+          <svg viewBox="0 0 160 160" class="w-full h-full -rotate-90">
+            <circle cx="80" cy="80" r="70" fill="none" stroke="rgba(27,31,59,.1)" stroke-width="14"/>
+            <circle id="ring" class="ring" cx="80" cy="80" r="70" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="439.8" stroke-dashoffset="439.8"/>
+          </svg>
+          <div class="absolute inset-0 grid place-items-center text-center">
+            <div><div id="heroPct" class="text-4xl font-extrabold">0%</div><div id="heroTag" class="text-xs font-bold mt-1"></div></div>
+          </div>
+        </div>
+        <div>
+          <p class="text-sm opacity-70">Overall attendance across all subjects</p>
+          <div class="grid grid-cols-3 gap-3 mt-4">
+            <div><div id="sAtt" class="text-2xl font-extrabold">0</div><div class="text-xs opacity-60">Attended</div></div>
+            <div><div id="sTot" class="text-2xl font-extrabold">0</div><div class="text-xs opacity-60">Conducted</div></div>
+            <div><div id="sNeed" class="text-2xl font-extrabold">0</div><div class="text-xs opacity-60" id="sNeedLbl">Needed</div></div>
+          </div>
+          <p class="text-xs opacity-60 mt-4">Library, counselling, open elective, and self-learning hours are logged but not counted here.</p>
+        </div>
+      </div>
+      <div id="cards" class="grid sm:grid-cols-2 gap-4"></div>
+    </section>
+
+    <section id="tab-today" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 class="text-2xl font-extrabold">Today's periods</h2><p class="text-sm opacity-60">Mark every period present or absent. Tap a choice again to clear it.</p></div>
+        <input id="day" type="date" class="!w-auto" onchange="renderToday()">
+      </div>
+      <div id="slots" class="space-y-3"></div>
+    </section>
+
+    <section id="tab-subs" class="hidden space-y-6">
+      <div class="glass p-5">
+        <h2 class="text-xl font-extrabold mb-1">Weekly timetable</h2>
+        <p class="text-sm opacity-60 mb-3">Mon to Fri from the II BI grid. Sat from the 12.12.2026 sheet. Blank means no class that period.</p>
+        <div class="overflow-x-auto"><table id="ttable" class="w-full text-sm"></table></div>
+      </div>
+      <div class="glass p-5 space-y-3">
+        <h2 class="text-xl font-extrabold">Subjects</h2>
+        <div id="subList" class="divide-y divide-black/5"></div>
+        <div class="grid sm:grid-cols-[2fr_1fr_auto] gap-3 pt-3 border-t border-black/5">
+          <input id="sbName" placeholder="New subject name">
+          <input id="sbCode" placeholder="Code">
+          <button class="btn btn-p" onclick="addSubject()">Add</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 opacity-0 pointer-events-none glass px-5 py-3 font-bold text-sm"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const KEY='iibi-attendance-v1';
+const DAYNAME={1:'Mon',2:'Tue',3:'Wed',4:'Thu',5:'Fri',6:'Sat'};
+
+// Periods from the II BI grid. Times are minutes after midnight.
+const PERIODS=[
+{k:'I',a:495,b:545},{k:'II',a:545,b:595},{k:'III',a:610,b:660},{k:'IV',a:660,b:710},
+{k:'V',a:710,b:760},{k:'VI',a:810,b:860},{k:'VII',a:860,b:910},{k:'VIII',a:910,b:960},{k:'IX',a:960,b:1005}];
+const hm=m=>{const h=Math.floor(m/60);return `${h%12||12}:${String(m%60).padStart(2,'0')}`};
+
+const COLORS={mp:'#0F766E',alb:'#4F46E5',sbit:'#B45309',bp:'#1D4ED8',mg:'#15803D',fp:'#BE185D',dwv:'#7C3AED'};
+const SUBJECTS=[
+{id:'mp',name:'Molecular Phylogenetics',code:'25BI207 · MP',track:true},
+{id:'alb',name:'Algorithms in Bioinformatics',code:'25BI207 · ALB',track:true},
+{id:'sbit',name:'Structural Bioinformatics & Instrumental Techniques',code:'25BI210 · SB&IT',track:true},
+{id:'bp',name:'BioPerl',code:'25BI211 · BP',track:true},
+{id:'mg',name:'Molecular Genetics',code:'25BI212 · MG',track:true},
+{id:'fp',name:'Field Project',code:'25BI213 · FP',track:true},
+{id:'dwv',name:'Data Wrangling & Visualization',code:'DW&V',track:true},
+{id:'lib',name:'Library',code:'LIB',track:false},
+{id:'couns',name:'Counselling',code:'Couns',track:false},
+{id:'oe',name:'Open Elective (OE-1)',code:'OE',track:false},
+{id:'self',name:'Self / Experiential Learning',code:'Self Learning',track:false}];
+
+// Weekly grid: day number (1 = Mon) -> period -> subject id. Blank periods have no class.
+const TT={
+1:{I:'alb',III:'bp',IV:'sbit',VI:'lib',VII:'oe',IX:'self'},
+2:{I:'sbit',III:'fp',V:'couns',VI:'lib',VII:'oe'},
+3:{I:'mg',III:'mp',V:'alb',VI:'bp',VIII:'lib'},
+4:{I:'bp',III:'dwv',V:'mg',VII:'lib',VIII:'lib',IX:'lib'},
+5:{I:'bp',II:'lib',III:'alb',V:'lib',VI:'mp',VIII:'lib'},
+6:{I:'dwv',III:'alb',IV:'bp',V:'mg',VI:'couns',VII:'lib',IX:'self'}};
+
+function loadDB(){try{return JSON.parse(localStorage.getItem(KEY)||'null')||{users:{},session:null,dark:false}}catch(e){return {users:{},session:null,dark:false}}}
+let db=loadDB();
+let signup=false, resetMode=false, resetStep=0, pendingSec=null, tab='dash';
+let cloudRef=null, cloudQ=Promise.resolve();
+const save=()=>{
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Could not save. Your browser may be blocking storage.')}
+  if(cloudRef&&db.users.cloud){
+    const body=JSON.parse(JSON.stringify(db.users.cloud.data));
+    cloudQ=cloudQ.then(()=>cloudRef.set(body)).catch(()=>toast('Could not sync to your Claude account.'));
+  }
+};
+async function initCloud(){
+  if(db.session==='cloud') db.session=null;
+  try{
+    if(!window.claude) return false;
+    const pending=Promise.all([claude.use('user'),claude.use('db')]);
+    const timeout=new Promise(r=>setTimeout(()=>r(null),5000));
+    const got=await Promise.race([pending,timeout]);
+    if(!got||!got[0]||!got[1]) return false;
+    const [user,dbx]=got;
+    const id=await user.id();
+    const ref=dbx.doc(`data/users/${id}/state`);
+    const snap=await ref.get();
+    let data=snap.exists?JSON.parse(JSON.stringify(snap.data())):null;
+    if(!data){
+      data=seed();
+      if(!(snap.metadata&&snap.metadata.fromCache)) await ref.set(data);
+    }
+    let name='Student';
+    try{const ps=await user.profiles([id]);name=(ps[id]&&ps[id].name)||name}catch(e){}
+    cloudRef=ref;
+    db.users.cloud={name,data};
+    db.session='cloud';
+    return true;
+  }catch(e){return false}
+}
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const D=()=>db.users[db.session].data;
+const SUB=id=>D().subjects.find(s=>s.id===id);
+const slotSubject=(wd,pk)=>D().timetable[wd]?.[pk];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const seed=()=>({subjects:SUBJECTS.map(s=>({...s,att0:0,tot0:0})),timetable:JSON.parse(JSON.stringify(TT)),logs:{}});
+
+function msg(t){$('#authMsg').textContent=t}
+function toggleSignup(){
+  signup=!signup; resetMode=false; resetStep=0;
+  $('#nm').classList.toggle('hidden',!signup);
+  $('#sqPick').classList.toggle('hidden',!signup);
+  $('#sa').classList.toggle('hidden',!signup);
+  $('#sa').placeholder='Security answer';
+  $('#sq').classList.add('hidden');
+  $('#pw2').classList.add('hidden');
+  $('#pw').classList.remove('hidden');
+  $('#pw').placeholder='Password';
+  $('#forgotBtn').textContent='Forgot password?';
+  $('#authTitle').textContent=signup?'Create account':'Welcome back';
+  $('#authBtn').textContent=signup?'Sign up':'Log in';
+  $('#authSwitch').textContent=signup?'Have an account? Log in':'New here? Create an account';
+  msg('');
+}
+function toggleReset(){
+  resetMode=!resetMode; signup=false; resetStep=0;
+  ['nm','sqPick','sq','sa','pw2'].forEach(id=>$('#'+id).classList.add('hidden'));
+  $('#pw').classList.toggle('hidden',resetMode);
+  $('#pw').value=''; $('#pw').placeholder='Password';
+  $('#authTitle').textContent=resetMode?'Reset password':'Welcome back';
+  $('#authBtn').textContent=resetMode?'Continue':'Log in';
+  $('#authSwitch').textContent='New here? Create an account';
+  $('#forgotBtn').textContent=resetMode?'Back to log in':'Forgot password?';
+  msg('');
+}
+async function sha(t){
+  const v=t.trim().toLowerCase();
+  if(!(window.crypto&&crypto.subtle)) return 'x'+btoa(unescape(encodeURIComponent(v)));
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function submitAuth(){
+  if(resetMode) return resetFlow();
+  if(signup){
+    const a=$('#sa').value;
+    if(!a.trim()) return msg('Pick a security question and enter your answer.');
+    pendingSec={q:$('#sqPick').value,h:await sha(a)};
+    return auth('signup');
+  }
+  return auth('login');
+}
+// Step 0: email. Step 1: answer the security question. Step 2: set the new password.
+async function resetFlow(){
+  const email=$('#em').value.trim().toLowerCase(), u=db.users[email];
+  if(resetStep===0){
+    if(!email) return msg('Enter your account email.');
+    if(!u) return msg('No account found for that email on this device.');
+    if(!u.sec) return msg('This account has no security question, so it cannot be reset. Create a new account.');
+    $('#sq').value=u.sec.q; $('#sq').classList.remove('hidden');
+    $('#sa').value=''; $('#sa').classList.remove('hidden');
+    $('#authBtn').textContent='Verify answer'; resetStep=1;
+    return msg('Answer your security question to continue.');
+  }
+  if(resetStep===1){
+    if(await sha($('#sa').value)!==u.sec.h) return msg('That answer is not correct.');
+    $('#sa').classList.add('hidden');
+    $('#pw').classList.remove('hidden'); $('#pw').value=''; $('#pw').placeholder='New password';
+    $('#pw2').classList.remove('hidden'); $('#pw2').value='';
+    $('#authBtn').textContent='Set new password'; resetStep=2;
+    return msg('Verified. Choose a new password.');
+  }
+  const pw=$('#pw').value, pw2=$('#pw2').value;
+  if(pw.length<4) return msg('Use a new password of 4+ characters.');
+  if(pw!==pw2) return msg('The two passwords do not match.');
+  u.pw=pw; save();
+  toggleReset();
+  msg('Password updated. Log in with your new password.');
+}
+function auth(mode){
+  let email=$('#em').value.trim().toLowerCase(), pw=$('#pw').value, name=$('#nm').value.trim();
+  if(mode==='demo'){email='demo.iibi@student.app';pw='demo';}
+  if(mode==='signup'){
+    if(!name||!email||pw.length<4) return msg('Enter a name, email, and a password of 4+ characters.');
+    if(db.users[email]) return msg('That email already has an account.');
+    db.users[email]={name,pw,data:seed(),sec:pendingSec};
+  }
+  if(mode==='demo'&&!db.users[email]) db.users[email]={name:'Demo Student',pw:'demo',data:seed()};
+  const u=db.users[email];
+  if(!u||u.pw!==pw) return msg('Email or password is incorrect.');
+  db.session=email; db.lastEmail=email; save(); boot();
+}
+function logout(){db.session=null;save();boot()}
+function toggleTheme(){db.dark=!db.dark;save();applyTheme()}
+function applyTheme(){document.body.classList.toggle('dark',!!db.dark);$('#themeBtn').textContent=db.dark?'Light':'Dark'}
+
+// Totals come from starting counts plus logged periods, so edits never double count.
+function stats(sid){
+  const s=SUB(sid);
+  let att=s.att0, tot=s.tot0;
+  for(const k in D().logs){const l=D().logs[k]; if(l.sid!==sid) continue; tot++; if(l.status==='P') att++;}
+  return {att,tot,pct:tot?att/tot*100:0};
+}
+function calc(att,tot){
+  if(!tot) return {text:'No classes logged yet.',ok:true};
+  const pct=att/tot*100;
+  if(pct<75){const n=Math.ceil((0.75*tot-att)/0.25);return {text:`Attend next <b>${n}</b> consecutive class${n===1?'':'es'} to reach 75%`,ok:false,n}}
+  const y=Math.floor((att-0.75*tot)/0.75);
+  return {text:`Safe! You can skip <b>${y}</b> class${y===1?'':'es'} and stay above 75%`,ok:true,n:y};
+}
+const colorFor=p=>p>=75?'var(--green)':p>=70?'var(--amber)':'var(--red)';
+const tagFor=p=>p>=75?'On track':p>=70?'Watch out':'At risk';
+
+const shown={};
+function countTo(el,key,to,suffix=''){
+  const from=shown[key]??0; shown[key]=to; const t0=performance.now();
+  (function step(t){
+    const k=Math.min(1,(t-t0)/600), v=from+(to-from)*(1-Math.pow(1-k,3));
+    el.textContent=suffix==='%'?v.toFixed(1)+'%':Math.round(v);
+    if(k<1) requestAnimationFrame(step);
+  })(t0);
+}
+
+function renderDash(){
+  const tracked=D().subjects.filter(s=>s.track);
+  let A=0,T=0;
+  tracked.forEach(s=>{const x=stats(s.id);A+=x.att;T+=x.tot});
+  const pct=T?A/T*100:0;
+  const ring=$('#ring');
+  ring.style.stroke=colorFor(pct);
+  ring.style.strokeDashoffset=439.8*(1-Math.min(pct,100)/100);
+  countTo($('#heroPct'),'hero',pct,'%');
+  $('#heroTag').textContent=T?tagFor(pct):'No classes yet';
+  $('#heroTag').style.color=T?colorFor(pct):'';
+  countTo($('#sAtt'),'a',A);countTo($('#sTot'),'t',T);
+  const c=calc(A,T);
+  $('#sNeed').textContent=c.n??0;
+  $('#sNeedLbl').textContent=c.ok?'Safe to skip':'Needed in a row';
+  $('#cards').innerHTML=tracked.map(s=>{
+    const x=stats(s.id), c=calc(x.att,x.tot);
+    return `<div class="glass p-5">
+      <div class="flex items-start justify-between gap-3">
+        <div><div class="font-extrabold">${esc(s.name)}</div><div class="text-xs opacity-60">${esc(s.code)}</div></div>
+        <div class="text-right"><div class="text-2xl font-extrabold" style="color:${colorFor(x.pct)}">${x.tot?x.pct.toFixed(1)+'%':'—'}</div><div class="text-xs opacity-60">${x.att} / ${x.tot}</div></div>
+      </div>
+      <div class="track mt-4"><div class="fill" style="width:${Math.min(x.pct,100)}%;background:${COLORS[s.id]}"></div><div class="mark"></div></div>
+      <div class="mt-3 text-sm rounded-xl px-3 py-2" style="background:${c.ok?'rgba(21,128,61,.1)':'rgba(185,28,28,.08)'}">${c.text}</div>
+    </div>`}).join('');
+}
+
+function renderToday(){
+  const date=$('#day').value||today();
+  $('#day').value=date;
+  const wd=new Date(date+'T00:00').getDay();
+  const isToday=date===today();
+  const now=new Date(), nowMin=now.getHours()*60+now.getMinutes();
+  $('#slots').innerHTML=wd===0?`<div class="glass p-6 text-center opacity-70">No classes on Sunday.</div>`:PERIODS.map(p=>{
+    const sid=slotSubject(wd,p.k), s=sid&&SUB(sid);
+    const active=isToday&&nowMin>=p.a&&nowMin<p.b;
+    const label=`${hm(p.a)} – ${hm(p.b)}`;
+    if(!s) return `<div class="glass p-4 flex items-center gap-4 opacity-50">
+      <div class="md:w-44"><div class="text-xs">Period ${p.k}</div><div class="text-sm font-bold">${label}</div></div>
+      <div class="text-sm">No class scheduled</div></div>`;
+    const l=D().logs[`${date}|${p.k}`], st=l&&l.sid===sid?l.status:null;
+    const chip=st==='P'?'<span class="text-xs font-bold" style="color:var(--green)">Present</span>':st==='A'?'<span class="text-xs font-bold" style="color:var(--red)">Absent</span>':'<span class="text-xs opacity-50">Not marked</span>';
+    return `<div class="glass p-4 flex flex-col md:flex-row md:items-center gap-3 md:gap-5 ${active?'ring-2 ring-teal-600':''}">
+      <div class="md:w-44 flex items-center gap-2">
+        ${active?'<span class="pulse w-2.5 h-2.5 rounded-full" style="background:var(--teal)"></span>':''}
+        <div><div class="text-xs opacity-60">Period ${p.k}</div><div class="text-sm font-bold">${label}</div></div>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="font-extrabold truncate">${esc(s.name)}</div>
+        <div class="text-xs opacity-60">${esc(s.code)} · ${chip}</div>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn ${st==='P'?'btn-ok':'btn-g'}" onclick="mark('${p.k}','P')">Present</button>
+        <button class="btn ${st==='A'?'btn-no':'btn-g'}" onclick="mark('${p.k}','A')">Absent</button>
+      </div>
+    </div>`}).join('');
+}
+
+function mark(pk,status){
+  const date=$('#day').value||today();
+  const wd=new Date(date+'T00:00').getDay();
+  const sid=slotSubject(wd,pk);
+  if(!sid) return;
+  const s=SUB(sid), key=`${date}|${pk}`, cur=D().logs[key];
+  const same=cur&&cur.sid===sid&&cur.status===status;
+  const before=s.track?stats(sid).pct:0;
+  if(same) delete D().logs[key]; else D().logs[key]={sid,status};
+  save();
+  const after=s.track?stats(sid).pct:0;
+  toast(same?`Cleared ${s.name}, period ${pk}`:status==='P'?`Marked present for ${s.name}!`:`Marked absent for ${s.name}`);
+  if(s.track&&!same&&before<75&&after>=75) confetti();
+  renderToday(); if(tab==='dash') renderDash();
+}
+
+function setSlot(d,pk,sid){
+  D().timetable[d]??={};
+  if(sid) D().timetable[d][pk]=sid; else delete D().timetable[d][pk];
+  save();
+}
+function renderTimetable(){
+  const subs=D().subjects;
+  const opts=(sel)=>`<option value="">—</option>`+subs.map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(s.code)}</option>`).join('');
+  $('#ttable').innerHTML=`<thead><tr><th class="text-left p-2">Period</th>${[1,2,3,4,5,6].map(d=>`<th class="p-2">${DAYNAME[d]}</th>`).join('')}</tr></thead><tbody>`+
+    PERIODS.map(p=>`<tr><td class="p-2 whitespace-nowrap"><b>${p.k}</b> <span class="opacity-60 text-xs">${hm(p.a)}–${hm(p.b)}</span></td>${[1,2,3,4,5,6].map(d=>`<td class="p-1"><select onchange="setSlot(${d},'${p.k}',this.value);renderTimetable()">${opts(slotSubject(d,p.k))}</select></td>`).join('')}</tr>`).join('')+`</tbody>`;
+  $('#subList').innerHTML=subs.map(s=>`
+    <div class="py-3 grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-2 items-center">
+      <input value="${esc(s.name)}" onchange="editSubject('${s.id}','name',this.value)" aria-label="Name">
+      <input value="${esc(s.code)}" onchange="editSubject('${s.id}','code',this.value)" aria-label="Code">
+      ${s.track?`<input type="number" min="0" value="${s.att0}" onchange="editSubject('${s.id}','att0',this.value)" aria-label="Starting attended">
+      <input type="number" min="0" value="${s.tot0}" onchange="editSubject('${s.id}','tot0',this.value)" aria-label="Starting conducted">`:`<span class="text-xs opacity-60 md:col-span-2">Logged, not counted</span>`}
+      <button class="btn btn-no" onclick="removeSubject('${s.id}')">Delete</button>
+    </div>`).join('');
+}
+function editSubject(id,field,val){
+  const s=SUB(id);
+  s[field]=(field==='att0'||field==='tot0')?Math.max(0,+val||0):val;
+  save();
+}
+function addSubject(){
+  const name=$('#sbName').value.trim(), code=$('#sbCode').value.trim()||'—';
+  if(!name) return toast('Give the subject a name first.');
+  D().subjects.push({id:'x'+Date.now().toString(36),name,code,track:true,att0:0,tot0:0});
+  save();$('#sbName').value='';$('#sbCode').value='';
+  renderTimetable();toast(`Added ${name}`);
+}
+function removeSubject(id){
+  if(!confirm('Delete this subject and its logged periods?')) return;
+  D().subjects=D().subjects.filter(s=>s.id!==id);
+  for(const d in D().timetable) for(const p in D().timetable[d]) if(D().timetable[d][p]===id) delete D().timetable[d][p];
+  for(const k in D().logs) if(D().logs[k].sid===id) delete D().logs[k];
+  save();renderTimetable();
+}
+
+function show(t){
+  tab=t;
+  ['dash','today','subs'].forEach(x=>$('#tab-'+x).classList.toggle('hidden',x!==t));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  if(t==='dash') renderDash();
+  if(t==='today'){if(!$('#day').value) $('#day').value=today(); renderToday();}
+  if(t==='subs') renderTimetable();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+
+let tt;
+function toast(t){
+  const el=$('#toast');el.textContent=t;el.style.opacity=1;el.style.transform='translate(-50%,0)';
+  clearTimeout(tt);tt=setTimeout(()=>{el.style.opacity=0;el.style.transform='translate(-50%,-10px)'},2200);
+}
+function confetti(){
+  const cols=['#0F766E','#B45309','#4F46E5','#BE185D','#15803D','#DC2626'];
+  for(let i=0;i<70;i++){
+    const d=document.createElement('div');d.className='c';
+    d.style.left=Math.random()*100+'vw';d.style.background=cols[i%cols.length];
+    d.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(d);
+    setTimeout(()=>d.remove(),3200);
+  }
+  toast('Crossed 75%. Nice work!');
+}
+function boot(){
+  applyTheme();
+  const on=!!db.session;
+  $('#auth').classList.toggle('hidden',on);
+  $('#app').classList.toggle('hidden',!on);
+  if(on){const u=db.users[db.session];$('#greet').textContent='Hi, '+u.name+'!';show('dash');}else{$('#em').value=db.lastEmail||'';}
+}
+initCloud().then(boot);
+</script>
+</body>
+</html>
